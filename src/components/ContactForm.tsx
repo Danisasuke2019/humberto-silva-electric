@@ -3,6 +3,7 @@ import { Send } from "lucide-react";
 import { useScrollAnimation } from "@/hooks/useScrollAnimation";
 import { toast } from "sonner";
 import { z } from "zod";
+import { supabase } from "@/integrations/supabase/client";
 
 const contactSchema = z.object({
   name: z.string().trim().min(1, "Nome é obrigatório").max(100),
@@ -11,26 +12,26 @@ const contactSchema = z.object({
   message: z.string().trim().min(1, "Mensagem é obrigatória").max(2000),
 });
 
-type ContactForm = z.infer<typeof contactSchema>;
+type ContactFormData = z.infer<typeof contactSchema>;
 
 const ContactForm = () => {
   const { ref, isVisible } = useScrollAnimation();
-  const [form, setForm] = useState<ContactForm>({ name: "", email: "", phone: "", message: "" });
-  const [errors, setErrors] = useState<Partial<Record<keyof ContactForm, string>>>({});
+  const [form, setForm] = useState<ContactFormData>({ name: "", email: "", phone: "", message: "" });
+  const [errors, setErrors] = useState<Partial<Record<keyof ContactFormData, string>>>({});
   const [sending, setSending] = useState(false);
 
-  const handleChange = (field: keyof ContactForm, value: string) => {
+  const handleChange = (field: keyof ContactFormData, value: string) => {
     setForm((f) => ({ ...f, [field]: value }));
     if (errors[field]) setErrors((e) => ({ ...e, [field]: undefined }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const result = contactSchema.safeParse(form);
     if (!result.success) {
       const fieldErrors: typeof errors = {};
       result.error.issues.forEach((issue) => {
-        const key = issue.path[0] as keyof ContactForm;
+        const key = issue.path[0] as keyof ContactFormData;
         fieldErrors[key] = issue.message;
       });
       setErrors(fieldErrors);
@@ -38,14 +39,24 @@ const ContactForm = () => {
     }
 
     setSending(true);
-    setTimeout(() => {
-      setSending(false);
-      toast.success("Mensagem enviada com sucesso! Entraremos em contacto brevemente.");
-      setForm({ name: "", email: "", phone: "", message: "" });
-    }, 1000);
+    const { error } = await supabase.from("contact_messages").insert({
+      name: result.data.name,
+      email: result.data.email,
+      phone: result.data.phone,
+      message: result.data.message,
+    });
+    setSending(false);
+
+    if (error) {
+      toast.error("Erro ao enviar mensagem. Tente novamente.");
+      return;
+    }
+
+    toast.success("Mensagem enviada com sucesso! Entraremos em contacto brevemente.");
+    setForm({ name: "", email: "", phone: "", message: "" });
   };
 
-  const inputClass = (field: keyof ContactForm) =>
+  const inputClass = (field: keyof ContactFormData) =>
     `w-full rounded-lg border px-4 py-3 text-sm bg-card text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-accent transition-colors ${
       errors[field] ? "border-destructive" : "border-border"
     }`;
@@ -78,50 +89,23 @@ const ContactForm = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <input
-                type="text"
-                placeholder="Nome *"
-                value={form.name}
-                onChange={(e) => handleChange("name", e.target.value)}
-                className={inputClass("name")}
-              />
+              <input type="text" placeholder="Nome *" value={form.name} onChange={(e) => handleChange("name", e.target.value)} className={inputClass("name")} />
               {errors.name && <p className="text-destructive text-xs mt-1">{errors.name}</p>}
             </div>
             <div>
-              <input
-                type="email"
-                placeholder="Email *"
-                value={form.email}
-                onChange={(e) => handleChange("email", e.target.value)}
-                className={inputClass("email")}
-              />
+              <input type="email" placeholder="Email *" value={form.email} onChange={(e) => handleChange("email", e.target.value)} className={inputClass("email")} />
               {errors.email && <p className="text-destructive text-xs mt-1">{errors.email}</p>}
             </div>
             <div>
-              <input
-                type="tel"
-                placeholder="Telefone *"
-                value={form.phone}
-                onChange={(e) => handleChange("phone", e.target.value)}
-                className={inputClass("phone")}
-              />
+              <input type="tel" placeholder="Telefone *" value={form.phone} onChange={(e) => handleChange("phone", e.target.value)} className={inputClass("phone")} />
               {errors.phone && <p className="text-destructive text-xs mt-1">{errors.phone}</p>}
             </div>
             <div>
-              <textarea
-                placeholder="Mensagem *"
-                rows={4}
-                value={form.message}
-                onChange={(e) => handleChange("message", e.target.value)}
-                className={inputClass("message")}
-              />
+              <textarea placeholder="Mensagem *" rows={4} value={form.message} onChange={(e) => handleChange("message", e.target.value)} className={inputClass("message")} />
               {errors.message && <p className="text-destructive text-xs mt-1">{errors.message}</p>}
             </div>
-            <button
-              type="submit"
-              disabled={sending}
-              className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-6 py-3 text-base font-semibold text-accent-foreground hover:bg-accent/90 transition-colors disabled:opacity-50"
-            >
+            <button type="submit" disabled={sending}
+              className="inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-6 py-3 text-base font-semibold text-accent-foreground hover:bg-accent/90 transition-colors disabled:opacity-50">
               <Send className="h-4 w-4" />
               {sending ? "A enviar..." : "Enviar Mensagem"}
             </button>
