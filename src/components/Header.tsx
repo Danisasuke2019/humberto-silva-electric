@@ -5,6 +5,7 @@ import logo from "@/assets/logo-hse.png";
 const navLinks = [
   { label: "Início", href: "#inicio" },
   { label: "Serviços", href: "#servicos" },
+  { label: "Projectos", href: "#projectos" },
   { label: "Sobre", href: "#sobre" },
   { label: "Contacto", href: "#contacto" },
 ];
