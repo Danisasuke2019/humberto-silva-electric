@@ -54,7 +54,7 @@
     scroll-behavior: smooth;
   }
 
-
+  * {
     @apply border-border;
   }
 
